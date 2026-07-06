@@ -14,7 +14,7 @@ Lumina Notifyは**APIが主役の基盤サービス**であり、エンドユー
 
 主要画面の構成要素(作る場合の目安):
 
-- S-02の詳細画面には、ステータス、attempts、last_error、イベント履歴(queued → processing → retried → sent の時系列)を並べます。DLQ調査の代わりになる画面です。
+- S-02の詳細画面には、ステータス、attempts、last_error、イベント履歴(queued → processing → retried → processing → sent の時系列)を並べます。DLQ調査の代わりになる画面です。
 - S-03は `GET /v1/campaigns/:id` を数秒間隔でポーリングし、`processing` 中の進捗が動いて見えることを確認します。
 
 UIを作らない場合の代替確認例:

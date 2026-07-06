@@ -78,15 +78,15 @@ for i in $(seq 0 $((total - 1))); do
     skipped=$((skipped + 1))
     continue
   fi
-  milestone="$(jq -r '.milestone' <<< "$issue")"
+  milestone="$(jq -r '.milestone // empty' <<< "$issue")"
   labels="$(jq -r '.labels | join(",")' <<< "$issue")"
   body_file="$(mktemp)"
   jq -r '.body' <<< "$issue" > "$body_file"
-  gh issue create --repo "$REPO" \
-    --title "$title" \
-    --body-file "$body_file" \
-    --label "$labels" \
-    --milestone "$milestone" > /dev/null
+  args=(--repo "$REPO" --title "$title" --body-file "$body_file" --label "$labels")
+  if [[ -n "$milestone" ]]; then
+    args+=(--milestone "$milestone")
+  fi
+  gh issue create "${args[@]}" > /dev/null
   rm -f "$body_file"
   echo "    issue: ${title}"
   created=$((created + 1))

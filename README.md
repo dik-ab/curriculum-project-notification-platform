@@ -1,4 +1,4 @@
-# Lumina Notify — メッセージ配信基盤(実務プロジェクト応用編 Project C)
+# Lumina Notify — メッセージ配信基盤(実務プロジェクト応用編 Project 03)
 
 架空のビューティーテック企業「株式会社Lumina」の社内向けメッセージ配信基盤を、issue駆動 + AI駆動(Claude Code / Codex)で開発する実務演習プロジェクトです。
 
@@ -63,14 +63,14 @@ Lumina Reserve(美容室予約管理システム)の運用が始まり、予約�
 
 | マイルストーン | テーマ | 目安 |
 |---|---|---|
-| M1 同期API基盤 | テナント・APIキー認証・テンプレート・同期送信 | 1〜1.5週 |
-| M2 非同期化 | ElasticMQ・ワーカー・リトライ/DLQ・冪等性 | 1.5〜2週 |
-| M3 キャンペーン配信 | 宛先取込・チャンク分割・予約送信・レート制御・統計 | 1〜1.5週 |
-| M4 連携と運用 | Webhook・Reserve連携・Terraform・CI・負荷テスト | 1〜1.5週 |
+| M1: 同期API基盤 | テナント・APIキー認証・テンプレート・同期送信 | 1〜1.5週 |
+| M2: 非同期化 | ElasticMQ・ワーカー・リトライ/DLQ・冪等性 | 1.5〜2週 |
+| M3: キャンペーン配信 | 宛先取込・チャンク分割・予約送信・レート制御・統計 | 1.5〜2週 |
+| M4: 連携と運用 | Webhook・Reserve連携・Terraform・CI・負荷テスト | 1〜1.5週 |
 
 ## 前提と関連リンク
 
-- 前提: SNS開発カリキュラム(Phase 08)修了。実務プロジェクト応用編のProject A → B → Cの順を推奨しますが、BとCは独立しているので入れ替え可能です。
+- 前提: SNS開発カリキュラム(Phase 08)修了。実務プロジェクト応用編のProject 01 → 02 → 03の順を推奨しますが、02と03は独立しているので入れ替え可能です。
 - M4-02(Reserve連携)は [Lumina Reserve](https://github.com/dik-ab/curriculum-project-salon-reservation) の完成物を使いますが、**未完了でもcurlでの代替確認手順**を用意しています(issue本文参照)。
 - AI駆動開発の型: `CLAUDE.md` / `AGENTS.md` と `.claude/skills/` を参照してください。
 

@@ -28,26 +28,26 @@
   ],
   "milestones": [
     {
-      "title": "M1 同期API基盤",
+      "title": "M1: 同期API基盤",
       "description": "docker compose環境、テナント・APIキー認証、テンプレート、同期送信API、message_events"
     },
     {
-      "title": "M2 非同期化",
+      "title": "M2: 非同期化",
       "description": "ElasticMQ導入、workerプロセス分離、リトライ/DLQ、冪等性、graceful shutdown"
     },
     {
-      "title": "M3 キャンペーン配信",
+      "title": "M3: キャンペーン配信",
       "description": "キャンペーン作成・宛先取込、チャンク分割、送信予約、レート制御、統計API"
     },
     {
-      "title": "M4 連携と運用",
+      "title": "M4: 連携と運用",
       "description": "Webhook、Reserve連携、Terraform、CI、負荷テストと仕上げ"
     }
   ],
   "issues": [
     {
       "title": "M1-01: 環境構築(docker compose + migration基盤)",
-      "milestone": "M1 同期API基盤",
+      "milestone": "M1: 同期API基盤",
       "labels": [
         "chore"
       ],
@@ -55,7 +55,7 @@
     },
     {
       "title": "M1-02: テナント管理とAPIキー認証middleware",
-      "milestone": "M1 同期API基盤",
+      "milestone": "M1: 同期API基盤",
       "labels": [
         "feature"
       ],
@@ -63,7 +63,7 @@
     },
     {
       "title": "M1-03: テンプレートCRUDとプレビューAPI",
-      "milestone": "M1 同期API基盤",
+      "milestone": "M1: 同期API基盤",
       "labels": [
         "feature"
       ],
@@ -71,7 +71,7 @@
     },
     {
       "title": "M1-04: 単発送信API(同期送信 + idempotency_key)",
-      "milestone": "M1 同期API基盤",
+      "milestone": "M1: 同期API基盤",
       "labels": [
         "feature"
       ],
@@ -79,15 +79,15 @@
     },
     {
       "title": "M1-05: message_eventsとステータス記録・メッセージ検索",
-      "milestone": "M1 同期API基盤",
+      "milestone": "M1: 同期API基盤",
       "labels": [
         "feature"
       ],
-      "body": "## 概要\n\nステータス遷移のたびに message_events へ監査ログを残す仕組みと、メッセージ検索API(GET /v1/messages)を実装します。M2以降のリトライ調査はこのイベント履歴が頼りになります。\n\n## 仕様参照\n\n- `docs/database.md` の message_events 定義表と「messages.status」遷移図\n- `docs/api.md` の「GET /v1/messages」(検索パラメータ)と「GET /v1/messages/:id」\n\n## タスク\n\n- [ ] message_events のmigration(type: queued/processing/sent/failed/retried)\n- [ ] ステータス遷移を一元化した関数(遷移 + イベントINSERTを同一トランザクションで)を core層に実装し、M1-04の処理を置き換える\n- [ ] GET /v1/messages: status / campaign_id / to / from・to日付 で絞り込み、ページネーション\n- [ ] GET /v1/messages/:id のレスポンスにイベント履歴(時系列)を含める\n\n## 受入条件\n\n- [ ] メッセージを1通送ると、queued → processing → sent のイベントが時系列で記録されている\n- [ ] GET /v1/messages?status=failed 等の絞り込みが機能するテストがある\n- [ ] 遷移図にない遷移(例: sent → failed)を関数レベルで拒否する\n\n## ヒント\n\n- 「statusを直接UPDATEするコードを書かない」ルールをここで確立すると、M2の条件付きUPDATE化が1箇所の修正で済みます。\n- AIへの依頼例: 「docs/database.md のmessages遷移図をホワイトリストとして持つ遷移関数(不正遷移は例外)と、その遷移テーブルのテストを書いて」\n"
+      "body": "## 概要\n\nステータス遷移のたびに message_events へ監査ログを残す仕組みと、メッセージ検索API(GET /v1/messages)を実装します。M2以降のリトライ調査はこのイベント履歴が頼りになります。\n\n## 仕様参照\n\n- `docs/database.md` の message_events 定義表と「messages.status」遷移図\n- `docs/api.md` の「GET /v1/messages」(検索パラメータ)と「GET /v1/messages/:id」\n\n## タスク\n\n- [ ] message_events のmigration(type: queued/processing/sent/failed/retried)\n- [ ] ステータス遷移を一元化した関数(遷移 + イベントINSERTを同一トランザクションで)を core層に実装し、M1-04の処理を置き換える\n- [ ] GET /v1/messages: status / campaign_id / to / date_from・date_to日付 で絞り込み、ページネーション\n- [ ] GET /v1/messages/:id のレスポンスにイベント履歴(時系列)を含める\n\n## 受入条件\n\n- [ ] メッセージを1通送ると、queued → processing → sent のイベントが時系列で記録されている\n- [ ] GET /v1/messages?status=failed 等の絞り込みが機能するテストがある\n- [ ] 遷移図にない遷移(例: sent → failed)を関数レベルで拒否する\n\n## ヒント\n\n- 「statusを直接UPDATEするコードを書かない」ルールをここで確立すると、M2の条件付きUPDATE化が1箇所の修正で済みます。\n- AIへの依頼例: 「docs/database.md のmessages遷移図をホワイトリストとして持つ遷移関数(不正遷移は例外)と、その遷移テーブルのテストを書いて」\n"
     },
     {
       "title": "M2-01: ElasticMQ導入とキュー投入への切り替え",
-      "milestone": "M2 非同期化",
+      "milestone": "M2: 非同期化",
       "labels": [
         "feature"
       ],
@@ -95,7 +95,7 @@
     },
     {
       "title": "M2-02: workerプロセス(consume → SMTP送信)",
-      "milestone": "M2 非同期化",
+      "milestone": "M2: 非同期化",
       "labels": [
         "feature"
       ],
@@ -103,7 +103,7 @@
     },
     {
       "title": "M2-03: リトライ(指数バックオフ + jitter)とDLQ・再処理コマンド",
-      "milestone": "M2 非同期化",
+      "milestone": "M2: 非同期化",
       "labels": [
         "feature"
       ],
@@ -111,7 +111,7 @@
     },
     {
       "title": "M2-04: 冪等性の検証(二重リクエスト・二重consume試験)",
-      "milestone": "M2 非同期化",
+      "milestone": "M2: 非同期化",
       "labels": [
         "test"
       ],
@@ -119,7 +119,7 @@
     },
     {
       "title": "M2-05: graceful shutdown(処理中メッセージの扱い)",
-      "milestone": "M2 非同期化",
+      "milestone": "M2: 非同期化",
       "labels": [
         "feature"
       ],
@@ -127,7 +127,7 @@
     },
     {
       "title": "M3-01: キャンペーン作成と宛先取込(CSV / JSON)",
-      "milestone": "M3 キャンペーン配信",
+      "milestone": "M3: キャンペーン配信",
       "labels": [
         "feature"
       ],
@@ -135,7 +135,7 @@
     },
     {
       "title": "M3-02: チャンク分割エンキューと進捗集計",
-      "milestone": "M3 キャンペーン配信",
+      "milestone": "M3: キャンペーン配信",
       "labels": [
         "feature"
       ],
@@ -143,7 +143,7 @@
     },
     {
       "title": "M3-03: 送信予約(scheduled_at + スケジューラ)",
-      "milestone": "M3 キャンペーン配信",
+      "milestone": "M3: キャンペーン配信",
       "labels": [
         "feature"
       ],
@@ -151,7 +151,7 @@
     },
     {
       "title": "M3-04: テナント別レート制御(秒間N通)",
-      "milestone": "M3 キャンペーン配信",
+      "milestone": "M3: キャンペーン配信",
       "labels": [
         "feature"
       ],
@@ -159,7 +159,7 @@
     },
     {
       "title": "M3-05: 統計API(日別送信数・成功率)",
-      "milestone": "M3 キャンペーン配信",
+      "milestone": "M3: キャンペーン配信",
       "labels": [
         "feature"
       ],
@@ -167,7 +167,7 @@
     },
     {
       "title": "M4-01: Webhook配信(HMAC署名 + リトライ)",
-      "milestone": "M4 連携と運用",
+      "milestone": "M4: 連携と運用",
       "labels": [
         "feature"
       ],
@@ -175,15 +175,15 @@
     },
     {
       "title": "M4-02: Reserveリマインダー連携(未完了者はcurl代替)",
-      "milestone": "M4 連携と運用",
+      "milestone": "M4: 連携と運用",
       "labels": [
         "feature"
       ],
-      "body": "## 概要\n\nLumina Reserve(Project A)のリマインダーメール送信を、Notifyの POST /v1/messages 呼び出しに置き換えます。Reserveが未完了・手元にない場合は、Reserveが送るはずのリクエストをcurlで再現する代替確認で完了にできます。\n\n## 仕様参照\n\n- `docs/requirements.md` の「機能要件(Should)」Reserve連携とユースケースUC-1\n- `docs/api.md` の「POST /v1/messages」「idempotency_keyの動作仕様」\n- Reserve側仕様: https://github.com/dik-ab/curriculum-project-salon-reservation (リマインダーはShould要件)\n\n## タスク\n\n- [ ] Notify側: reserve用テナント作成、APIキー発行、リマインダーテンプレート登録(変数: name, date など)\n- [ ] 【Reserve完了者】Reserveのリマインダー処理をNotify API呼び出し(idempotency_key=reserve-reminder-<予約ID>-<日付>)に置き換え、SMTP直接送信コードを削除\n- [ ] 【未完了者の代替】上記と同じリクエストを発行するcurlスクリプト(scripts/reserve_reminder_demo.sh等)を作り、2回実行して1通しか届かないことを確認\n- [ ] 連携手順(テナント作成〜確認まで)をREADMEまたはdocsに記録\n\n## 受入条件\n\n- [ ] リマインダー相当のメールがNotify経由でMailHogに届く\n- [ ] 同じ予約・同じ日付で処理が二重起動しても、idempotency_keyにより1通しか送られない(確認手順をPRに記載)\n- [ ] Reserve完了者: Reserve側からSMTP送信の依存が消えている / 未完了者: 代替スクリプトと実行ログがPRに添付されている\n\n## ヒント\n\n- これが「配信基盤を切り出す」ストーリーの回収です。呼び出し側(テナント)の視点でAPIの使い勝手(エラー時の挙動など)に気づいたら、issueコメントに書き残しましょう。\n- AIへの依頼例: 「Reserveのリマインダーバッチから呼ぶ想定で、Notifyの単発送信APIを叩くHTTPクライアント(リトライは1回、タイムアウト5秒)を書いて」\n"
+      "body": "## 概要\n\nLumina Reserve(Project 01)のリマインダーメール送信を、Notifyの POST /v1/messages 呼び出しに置き換えます。Reserveが未完了・手元にない場合は、Reserveが送るはずのリクエストをcurlで再現する代替確認で完了にできます。\n\n## 仕様参照\n\n- `docs/requirements.md` の「機能要件(Should)」Reserve連携とユースケースUC-1\n- `docs/api.md` の「POST /v1/messages」「idempotency_keyの動作仕様」\n- Reserve側仕様: https://github.com/dik-ab/curriculum-project-salon-reservation (リマインダーはShould要件)\n\n## タスク\n\n- [ ] Notify側: reserve用テナント作成、APIキー発行、リマインダーテンプレート登録(変数: name, date など)\n- [ ] 【Reserve完了者】Reserveのリマインダー処理をNotify API呼び出し(idempotency_key=reserve-reminder-<予約ID>-<日付>)に置き換え、SMTP直接送信コードを削除\n- [ ] 【未完了者の代替】上記と同じリクエストを発行するcurlスクリプト(scripts/reserve_reminder_demo.sh等)を作り、2回実行して1通しか届かないことを確認\n- [ ] 連携手順(テナント作成〜確認まで)をREADMEまたはdocsに記録\n\n## 受入条件\n\n- [ ] リマインダー相当のメールがNotify経由でMailHogに届く\n- [ ] 同じ予約・同じ日付で処理が二重起動しても、idempotency_keyにより1通しか送られない(確認手順をPRに記載)\n- [ ] Reserve完了者: Reserve側からSMTP送信の依存が消えている / 未完了者: 代替スクリプトと実行ログがPRに添付されている\n\n## ヒント\n\n- これが「配信基盤を切り出す」ストーリーの回収です。呼び出し側(テナント)の視点でAPIの使い勝手(エラー時の挙動など)に気づいたら、issueコメントに書き残しましょう。\n- AIへの依頼例: 「Reserveのリマインダーバッチから呼ぶ想定で、Notifyの単発送信APIを叩くHTTPクライアント(リトライは1回、タイムアウト5秒)を書いて」\n"
     },
     {
       "title": "M4-03: Terraform(SQS + DLQ)とワーカー構成の検討メモ",
-      "milestone": "M4 連携と運用",
+      "milestone": "M4: 連携と運用",
       "labels": [
         "chore"
       ],
@@ -191,7 +191,7 @@
     },
     {
       "title": "M4-04: CI(GitHub Actionsでテストとビルド)",
-      "milestone": "M4 連携と運用",
+      "milestone": "M4: 連携と運用",
       "labels": [
         "chore"
       ],
@@ -199,7 +199,7 @@
     },
     {
       "title": "M4-05: 負荷テスト(1万件キャンペーン)とREADME・構成図仕上げ",
-      "milestone": "M4 連携と運用",
+      "milestone": "M4: 連携と運用",
       "labels": [
         "test",
         "docs"
@@ -208,7 +208,6 @@
     },
     {
       "title": "ADV-01: バウンス処理(SES通知を想定した送信停止リスト)",
-      "milestone": "M4 連携と運用",
       "labels": [
         "advanced",
         "feature"
@@ -217,7 +216,6 @@
     },
     {
       "title": "ADV-02: 配信停止(unsubscribe)リンク",
-      "milestone": "M4 連携と運用",
       "labels": [
         "advanced",
         "feature"

@@ -33,7 +33,7 @@ gh repo view --json nameWithOwner -q .nameWithOwner   # いまのリポジトリ
 - `scripts/issues.json` を読み、ラベル → マイルストーン → issue の順に作成します。
 - **冪等**です: ラベルは `--force` で上書き、マイルストーンとissueは**同名が存在すればスキップ**するので、途中で失敗しても再実行すれば続きから復旧します。
 - ラベル: `feature`(緑) / `chore`(グレー) / `docs`(青) / `test`(黄) / `advanced`(紫)
-- マイルストーン: M1 同期API基盤 / M2 非同期化 / M3 キャンペーン配信 / M4 連携と運用
+- マイルストーン: M1: 同期API基盤 / M2: 非同期化 / M3: キャンペーン配信 / M4: 連携と運用
 
 ## 完了確認
 

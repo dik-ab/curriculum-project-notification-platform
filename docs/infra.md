@@ -58,7 +58,9 @@ volumes:
   db-data:
 ```
 
-`elasticmq.conf` でキューを2本定義し、redrive policy(3回失敗でDLQへ)を設定します:
+ポート重複対策: Lumina Reserve(Project 01)をローカルで同時起動する場合は、Notify APIのホスト側ポートを3002などに変更してください(composeの `ports` で調整します)。
+
+`elasticmq.conf` でキューを2本定義し、redrive policy(4回受信 = 初回+リトライ3回 でDLQへ)を設定します:
 
 ```hocon
 queues {
@@ -111,6 +113,8 @@ flowchart LR
     SQS -.->|ApproximateNumberOfMessagesVisible| CW
     DLQ -.->|メッセージ数 > 0| CW
 ```
+
+図では簡略化のため案2(Lambda)の出力矢印を省略していますが、案1のワーカーと同様に RDS・SES・Webhook先へアクセスします。
 
 ### ワーカー2案の比較
 

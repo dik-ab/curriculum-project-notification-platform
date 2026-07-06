@@ -24,7 +24,7 @@
 |---|---|---|---|---|
 | `POST` | `/v1/messages` | APIキー | M1(同期)→M2(キュー) | 単発送信。idempotency_key必須 |
 | `GET` | `/v1/messages/:id` | APIキー | M1 | メッセージ詳細(イベント履歴含む) |
-| `GET` | `/v1/messages` | APIキー | M1 | 検索(`status` / `campaign_id` / `to` / `from`・`to`日付で絞り込み、ページネーション) |
+| `GET` | `/v1/messages` | APIキー | M1 | 検索(`status` / `campaign_id` / `to` / `date_from`・`date_to`日付で絞り込み、ページネーション) |
 
 ### テンプレート
 

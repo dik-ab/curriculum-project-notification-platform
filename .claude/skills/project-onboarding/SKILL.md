@@ -27,7 +27,7 @@ Lumina Notify(メッセージ配信基盤)の開発を始める前に、この�
 ## 3. 受講者に質問すべきこと(実装開始前に必ず)
 
 1. **スタック**: どの言語・フレームワークで実装しますか?(NestJS / Spring Boot / FastAPI / Laravel / Gin / Rails 等)
-2. **既習範囲**: SNSカリキュラム(Phase 08)とLumina Reserve(Project A)は完了していますか? Reserve未完了ならM4-02はcurl代替手順で進めます。
+2. **既習範囲**: SNSカリキュラム(Phase 08)とLumina Reserve(Project 01)は完了していますか? Reserve未完了ならM4-02はcurl代替手順で進めます。
 3. **issueの複製**: `scripts/setup_issues.sh` は実行済みですか? 未実行なら `setup-github-project` スキルへ。
 4. **UIの有無**: 管理ダッシュボード(任意)を作りますか? 作らない場合はcurl確認で進めます(docs/screens.md)。
 

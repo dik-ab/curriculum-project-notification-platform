@@ -55,7 +55,7 @@ git switch -c feature/<issue番号>-<slug>   # 例: feature/12-worker-consume
 - `.github/PULL_REQUEST_TEMPLATE.md` に従い、本文に `Closes #<issue番号>`、動作確認のコマンドと出力を貼ります。
 
 ```bash
-gh pr create --title "M2-02: workerプロセス(consume→送信)" --body-file pr_body.md
+gh pr create --title "M2-02: workerプロセス(consume → SMTP送信)" --body-file pr_body.md
 ```
 
 - マージ後にissueが自動で閉じることを確認してから次のissueへ進みます。
