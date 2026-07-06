@@ -1,0 +1,22 @@
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# env
+.env
+.env.local
+
+# dependencies / build (使用スタックに応じて追記)
+node_modules/
+vendor/
+dist/
+build/
+__pycache__/
+*.pyc
+
+# terraform
+.terraform/
+*.tfstate
+*.tfstate.backup

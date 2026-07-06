@@ -1,0 +1,228 @@
+{
+  "labels": [
+    {
+      "name": "feature",
+      "color": "0e8a16",
+      "description": "機能実装"
+    },
+    {
+      "name": "chore",
+      "color": "6a737d",
+      "description": "環境構築・CI・雑務"
+    },
+    {
+      "name": "docs",
+      "color": "0075ca",
+      "description": "ドキュメント"
+    },
+    {
+      "name": "test",
+      "color": "fbca04",
+      "description": "テスト・検証が主目的"
+    },
+    {
+      "name": "advanced",
+      "color": "5319e7",
+      "description": "発展課題(任意)"
+    }
+  ],
+  "milestones": [
+    {
+      "title": "M1 同期API基盤",
+      "description": "docker compose環境、テナント・APIキー認証、テンプレート、同期送信API、message_events"
+    },
+    {
+      "title": "M2 非同期化",
+      "description": "ElasticMQ導入、workerプロセス分離、リトライ/DLQ、冪等性、graceful shutdown"
+    },
+    {
+      "title": "M3 キャンペーン配信",
+      "description": "キャンペーン作成・宛先取込、チャンク分割、送信予約、レート制御、統計API"
+    },
+    {
+      "title": "M4 連携と運用",
+      "description": "Webhook、Reserve連携、Terraform、CI、負荷テストと仕上げ"
+    }
+  ],
+  "issues": [
+    {
+      "title": "M1-01: 環境構築(docker compose + migration基盤)",
+      "milestone": "M1 同期API基盤",
+      "labels": [
+        "chore"
+      ],
+      "body": "## 概要\n\ndocker composeでPostgreSQLとMailHogを起動し、選んだスタックのAPIプロジェクト骨格とmigrationの仕組みを用意します。ElasticMQとworkerサービスはM2で追加するので、この時点では不要です。\n\n## 仕様参照\n\n- `docs/infra.md` の「ローカル開発構成」(composeスケルトン、ポート、環境変数)\n- `docs/development-flow.md` の「api と worker の2プロセス構成」(src/api・src/core等のディレクトリ方針)\n\n## タスク\n\n- [ ] docker-compose.yml を作成(db: PostgreSQL 16、mail: MailHog、api: 自作)\n- [ ] 選んだフレームワークでAPIプロジェクトを初期化し、ヘルスチェック用の `GET /healthz` を実装\n- [ ] migrationツールを導入し、空のmigrationが実行できることを確認\n- [ ] READMEに起動手順(`docker compose up`)と使用スタックを追記\n\n## 受入条件\n\n- [ ] `docker compose up` でdb・mail・apiの3サービスが起動する\n- [ ] `curl http://localhost:3000/healthz` が200を返す\n- [ ] http://localhost:8025 でMailHogのUIが開ける\n- [ ] migrationコマンドがREADMEに書いた手順どおりに実行できる\n\n## ヒント\n\n- apiは最初ホスト側で直接起動し、動いてからDockerfile化すると切り分けが楽です。\n- AIへの依頼例: 「docs/infra.md のcomposeスケルトンをベースに、(選んだスタック)用のdocker-compose.ymlとDockerfileを作って。ElasticMQとworkerはまだ入れないで」\n"
+    },
+    {
+      "title": "M1-02: テナント管理とAPIキー認証middleware",
+      "milestone": "M1 同期API基盤",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\ntenants / api_keys テーブルを作り、管理者API(テナント登録・キー発行・無効化)と、`/v1/*` 用のBearer認証middlewareを実装します。\n\n## 仕様参照\n\n- `docs/requirements.md` の「1. テナント管理とAPIキー」\n- `docs/database.md` の tenants / api_keys 定義表(key_hash、key_prefix、UNIQUE(key_hash))\n- `docs/api.md` の「認証」「管理者」エンドポイント表、エラー形式 `{\"message\",\"code\"}`\n\n## タスク\n\n- [ ] tenants / api_keys のmigration(rate_limit_per_sec含む)\n- [ ] 管理者認証(環境変数 ADMIN_TOKEN と X-Admin-Token の一致確認)\n- [ ] POST /admin/tenants、GET /admin/tenants、POST /admin/tenants/:id/api-keys、GET /admin/tenants/:id/api-keys、DELETE /admin/api-keys/:id\n- [ ] キー生成(`ln_` + 英数字32文字)、SHA-256ハッシュ保存、prefix(先頭8文字)保存\n- [ ] `Authorization: Bearer <APIキー>` からテナントを解決するmiddleware(revoke済み・不正キーは401)\n- [ ] エラーレスポンスを `{\"message\",\"code\"}` に統一する共通ハンドラ\n\n## 受入条件\n\n- [ ] キー発行レスポンスにのみ平文キーが含まれ、一覧ではkey_prefixしか見えない\n- [ ] DBにキー平文が保存されていない(key_hashのみ)\n- [ ] 正しいキーで200、キーなし・偽キー・revoke済みキーで401(code: unauthorized)になるテストがある\n- [ ] 管理者APIをテナントキーで呼ぶと403(code: forbidden)になる\n\n## ヒント\n\n- 認証middlewareはこの後の全issueで使う土台です。テストしやすいよう「キー→テナント解決」を関数に切り出しておきましょう。\n- AIへの依頼例: 「docs/api.md の認証セクションに従い、Bearer APIキーをSHA-256で照合してテナントを解決するmiddlewareと、401/403のテストを書いて」\n"
+    },
+    {
+      "title": "M1-03: テンプレートCRUDとプレビューAPI",
+      "milestone": "M1 同期API基盤",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\ntemplates テーブルと、テンプレートのCRUD + `{{name}}` 形式の変数を展開するプレビューAPIを実装します。channelカラムは将来のLINE/SMS拡張点ですが、本実装では `email` 固定です。\n\n## 仕様参照\n\n- `docs/requirements.md` の「2. テンプレート」\n- `docs/database.md` の templates 定義表(UNIQUE(tenant_id, name))\n- `docs/api.md` の「テンプレート」エンドポイント表\n\n## タスク\n\n- [ ] templates のmigration\n- [ ] POST/GET/GET:id/PATCH/DELETE /v1/templates(自テナント分のみ。他テナントは404)\n- [ ] テンプレート名の重複は409(code: conflict)\n- [ ] 変数展開関数(`{{name}}` → variables の値。core層に置きworkerからも使えるように)\n- [ ] POST /v1/templates/:id/preview(展開後のsubject/bodyを返す。未定義変数が残れば400)\n\n## 受入条件\n\n- [ ] CRUDそれぞれにテストがあり、他テナントのテンプレートIDを指定すると404(code: not_found)になる\n- [ ] preview に `{\"variables\":{\"name\":\"田中\"}}` を渡すと展開済みの件名・本文が返る\n- [ ] variablesに無い変数がテンプレートに残っていると400(code: invalid_request)と欠落変数名がmessageに入る\n\n## ヒント\n\n- 変数展開は正規表現の素朴な置換で十分です。テンプレートエンジン(ERB等)を使うとコード実行のリスクがあるため避けてください。\n- AIへの依頼例: 「{{name}}形式のプレースホルダをJSONの値で置換し、未解決の変数名一覧を返す純粋関数とそのテストを書いて」\n"
+    },
+    {
+      "title": "M1-04: 単発送信API(同期送信 + idempotency_key)",
+      "milestone": "M1 同期API基盤",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\nPOST /v1/messages を実装します。M1では受け付けたリクエスト内でそのままMailHogへSMTP送信する同期版です(M2-01でキュー投入に置き換えますが、APIのインターフェースは変えません)。idempotency_keyによる重複排除をDBのUNIQUE制約で実装します。\n\n## 仕様参照\n\n- `docs/requirements.md` の「3. 単発送信API」「6. 冪等性」\n- `docs/database.md` の messages 定義表と **UNIQUE(tenant_id, idempotency_key)**\n- `docs/api.md` の「POST /v1/messages」JSON例と「idempotency_keyの動作仕様」\n\n## タスク\n\n- [ ] messages のmigration(UNIQUE(tenant_id, idempotency_key) 必須。campaign_idはNULL許容で先に定義)\n- [ ] POST /v1/messages: バリデーション(宛先形式、テンプレート存在、変数充足)→ INSERT → SMTP送信 → status更新\n- [ ] 冪等処理: INSERT ... ON CONFLICT(または同等)で、同一キー再送時は既存メッセージを200で返す\n- [ ] 送信成功で status=sent / sent_at 記録、送信失敗(この時点ではリトライなし)で status=failed / last_error 記録\n- [ ] GET /v1/messages/:id(自テナント分のみ)\n\n## 受入条件\n\n- [ ] curlで送信するとMailHog(http://localhost:8025)にメールが届き、レスポンスにid・statusが入る(同期版は201でよい)\n- [ ] 同一idempotency_keyで2回POSTしてもmessagesは1行・メールは1通で、2回目は200で既存メッセージが返るテストがある\n- [ ] 同一キーの同時2リクエストでも1行になる(事前SELECT方式ではなくDB制約で担保している)\n- [ ] 宛先形式不正・変数欠落は400(code: invalid_request)\n\n## ヒント\n\n- ステータス値は `queued/processing/sent/failed` を仕様どおりに使います。同期版でも作成直後は queued にし、遷移の形をM2と揃えておくと移行が楽です。\n- AIへの依頼例: 「.claude/skills/async-messaging のパターンA(INSERT ... ON CONFLICT)で、idempotency_keyの二重リクエストが1行になるテストを同時実行ケース込みで書いて」\n"
+    },
+    {
+      "title": "M1-05: message_eventsとステータス記録・メッセージ検索",
+      "milestone": "M1 同期API基盤",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\nステータス遷移のたびに message_events へ監査ログを残す仕組みと、メッセージ検索API(GET /v1/messages)を実装します。M2以降のリトライ調査はこのイベント履歴が頼りになります。\n\n## 仕様参照\n\n- `docs/database.md` の message_events 定義表と「messages.status」遷移図\n- `docs/api.md` の「GET /v1/messages」(検索パラメータ)と「GET /v1/messages/:id」\n\n## タスク\n\n- [ ] message_events のmigration(type: queued/processing/sent/failed/retried)\n- [ ] ステータス遷移を一元化した関数(遷移 + イベントINSERTを同一トランザクションで)を core層に実装し、M1-04の処理を置き換える\n- [ ] GET /v1/messages: status / campaign_id / to / from・to日付 で絞り込み、ページネーション\n- [ ] GET /v1/messages/:id のレスポンスにイベント履歴(時系列)を含める\n\n## 受入条件\n\n- [ ] メッセージを1通送ると、queued → processing → sent のイベントが時系列で記録されている\n- [ ] GET /v1/messages?status=failed 等の絞り込みが機能するテストがある\n- [ ] 遷移図にない遷移(例: sent → failed)を関数レベルで拒否する\n\n## ヒント\n\n- 「statusを直接UPDATEするコードを書かない」ルールをここで確立すると、M2の条件付きUPDATE化が1箇所の修正で済みます。\n- AIへの依頼例: 「docs/database.md のmessages遷移図をホワイトリストとして持つ遷移関数(不正遷移は例外)と、その遷移テーブルのテストを書いて」\n"
+    },
+    {
+      "title": "M2-01: ElasticMQ導入とキュー投入への切り替え",
+      "milestone": "M2 非同期化",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\ncomposeにElasticMQ(SQS互換)を追加し、POST /v1/messages を「同期送信」から「キュー投入」に切り替えます。これ以降、APIはメールを送りません。ワーカーはM2-02で作るので、このissueの完了時点ではキューに滞留するのが正しい状態です。\n\n## 仕様参照\n\n- `docs/infra.md` の「ローカル開発構成」(queueサービス、elasticmq.conf、キュー名 lumina-notify-send / -dlq)\n- `docs/screens.md` の「システム全体のデータフロー」(キューに載せるのはmessage_idのみ)\n- `docs/requirements.md` の非機能要件「API/ワーカーの独立性」\n\n## タスク\n\n- [ ] composeにqueue(ElasticMQ)を追加し、elasticmq.conf でメインキューとDLQ(maxReceiveCount=4)を定義\n- [ ] SQSクライアントをcore層に実装(エンドポイントは環境変数 SQS_ENDPOINT)\n- [ ] POST /v1/messages: SMTP送信を外し、INSERT(queued)→ エンキュー(message_idのみ)→ 202 に変更\n- [ ] scheduled_at付きメッセージはこの時点ではエンキューしない(M3-03でスケジューラが拾う)\n\n## 受入条件\n\n- [ ] POST /v1/messages が202を返し、メッセージはqueuedのまま(メールはまだ届かない)\n- [ ] キューのメッセージ数が増えることをSQS API(aws cli --endpoint-url または管理UI http://localhost:9325)で確認できる\n- [ ] idempotency_key重複時(200)はエンキューされない(キューのメッセージ数が増えないテストがある)\n- [ ] M1のAPIテストが202への変更以外そのまま通る\n\n## ヒント\n\n- ElasticMQは認証なしで動くので、SQSクライアントのcredentialsはダミー値で構いません。\n- AIへの依頼例: 「docs/infra.md のelasticmq.confどおりにキューを定義し、(スタック)のAWS SDKでSendMessage/ReceiveMessageする薄いクライアントとテストを書いて」\n"
+    },
+    {
+      "title": "M2-02: workerプロセス(consume → SMTP送信)",
+      "milestone": "M2 非同期化",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\nAPIとは別プロセスのワーカーを実装します。long pollingでconsumeし、条件付きUPDATEで processing に遷移させてからSMTP送信し、成功で sent にしてキューから削除します。M2-01で滞留していたメッセージがここで流れ始めます。\n\n## 仕様参照\n\n- `docs/screens.md` の「システム全体のデータフロー」sequenceDiagram\n- `docs/development-flow.md` の「api と worker の2プロセス構成」\n- `.claude/skills/async-messaging/SKILL.md` の「1. at-least-onceでアプリが守るべき原則」「2. パターンB」\n\n## タスク\n\n- [ ] src/worker/ にconsumerループ(ReceiveMessage long polling → 1件処理 → DeleteMessage)を実装\n- [ ] 処理関数: queued→processing の条件付きUPDATE(空振りならスキップ+削除)→ DBから本文再構築 → SMTP送信 → processing→sent\n- [ ] composeに worker サービスを追加(apiと同一イメージ、commandのみ変更)\n- [ ] 処理件数・失敗をログ出力(message_id付き)\n\n## 受入条件\n\n- [ ] `docker compose up api worker` の状態でcurl送信すると、数秒以内にMailHogへ届き、statusがsentになる\n- [ ] `docker compose stop worker` 中もAPIは202で受付を続け、`docker compose start worker` 後に滞留分が送信される(非機能要件の確認手順をPRに記載)\n- [ ] 処理関数の単体テスト(正常系: queued→processing→sent、イベント記録)がある\n- [ ] queued以外のメッセージをconsumeした場合は送信せずスキップする\n\n## ヒント\n\n- consumerループ自体は薄く保ち、テストは「1件を処理する関数」に対して書きます。ループのテストは不要です。\n- AIへの依頼例: 「.claude/skills/async-messaging のパターンBに従って、条件付きUPDATEで排他するワーカー処理関数を書いて。SMTP送信は注入可能なインターフェースにして」\n"
+    },
+    {
+      "title": "M2-03: リトライ(指数バックオフ + jitter)とDLQ・再処理コマンド",
+      "milestone": "M2 非同期化",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\n一時的な失敗を指数バックオフ(2→4→8秒 + jitter)で最大3回リトライし、恒久失敗・リトライ上限はfailedにしてDLQへ送ります。DLQを一覧・再処理・破棄する運用コマンドも作ります。\n\n## 仕様参照\n\n- `docs/requirements.md` の「5. リトライとDLQ」とユースケースUC-2\n- `docs/database.md` の「messages.status」遷移図(processing→queuedの戻り遷移)\n- `.claude/skills/async-messaging/SKILL.md` の「3. 指数バックオフとjitter」「4. DLQ運用」\n\n## タスク\n\n- [ ] 失敗分類(一時的/恒久的)の関数を実装(分類不能は一時的に倒す)\n- [ ] 一時失敗: retriedイベント記録、processing→queuedに戻し、ChangeMessageVisibility(2^attempts秒 + jitter)で遅延再配達\n- [ ] 恒久失敗・attempts上限(4試行): processing→failed、last_error記録。キューからは削除せずmaxReceiveCount超過でDLQへ流す(または明示的にDLQへ送る。方式をPRに明記)\n- [ ] CLIコマンド dlq:list / dlq:redrive / dlq:purge を実装(redriveはfailed→queuedの条件付きUPDATE+メインキュー再投入)\n\n## 受入条件\n\n- [ ] SMTP接続失敗を疑似的に起こす(mailサービス停止等)と、retriedイベントが記録され、復旧後の再試行でsentになる(UC-2の再現手順をPRに記載)\n- [ ] 4回試行しても失敗するメッセージがfailedになり、DLQに現れ、dlq:listで確認できる\n- [ ] dlq:redriveでメインキューに戻り送信され、redriveを2回実行しても二重送信されないテストまたは確認がある\n- [ ] バックオフ間隔のテスト(attemptsに対して期待レンジの遅延を返す)がある\n\n## ヒント\n\n- ワーカー内でsleepせず、キューの遅延機能(visibility変更)に任せるのがポイントです。\n- AIへの依頼例: 「2^attempts秒+0〜1秒jitterのバックオフ関数と、一時/恒久エラー分類のテーブル駆動テストを書いて」\n"
+    },
+    {
+      "title": "M2-04: 冪等性の検証(二重リクエスト・二重consume試験)",
+      "milestone": "M2 非同期化",
+      "labels": [
+        "test"
+      ],
+      "body": "## 概要\n\n本プロジェクトの核心のissueです。「同一メッセージの二重送信をしない」という非機能要件を、二重リクエスト試験と二重consume試験の自動テストで検証・固定します。実装に穴が見つかればこのissueの中で直します。\n\n## 仕様参照\n\n- `docs/requirements.md` の「6. 冪等性」と非機能要件「二重送信の防止」\n- `.claude/skills/async-messaging/SKILL.md` の「6. 二重consumeテストの書き方」(手順どおりに)\n\n## タスク\n\n- [ ] 送信回数を数えるfake SMTPクライアントをテストに導入\n- [ ] 二重リクエスト試験: 同一idempotency_keyでPOST×2 → レコード1件・エンキュー1回・2回目は200(M1-04のテストがあれば拡充)\n- [ ] 二重consume試験: 同じmessage_idでワーカー処理関数を2回呼ぶ → 送信1回・status=sent・2回目は正常スキップ\n- [ ] 途中死亡試験: processingのまま放置されたメッセージの再consumeがスキップされる\n- [ ] (任意)compose環境で --scale worker=2 にして数百件流し、MailHog受信数が一致することを確認\n\n## 受入条件\n\n- [ ] 上記テストがすべてCIまたはローカルで通る\n- [ ] テストが「送信回数==1」を直接assertしている(status確認だけで済ませていない)\n- [ ] PRに「どこで死んだら何が起きるか」の整理(処理ステップごとの再実行時挙動)が書かれている\n\n## ヒント\n\n- 並行実行のテストが書きにくいスタックでは、直列2回呼び + DB制約の存在確認でも受入条件を満たします。\n- AIへの依頼例: 「.claude/skills/async-messaging の6節の3ステップ(Arrange/Act/Assert)どおりに二重consumeテストを書いて。fake送信クライアントはカウンタ付きで」\n"
+    },
+    {
+      "title": "M2-05: graceful shutdown(処理中メッセージの扱い)",
+      "milestone": "M2 非同期化",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\nワーカーがSIGTERMを受けたら、新規consumeを止め、処理中のメッセージを完了させてから終了するようにします。「gracefulに止まれなくても壊れない(visibility timeoutと冪等性が守る)」ことの確認までがこのissueです。\n\n## 仕様参照\n\n- `docs/requirements.md` の「4. 非同期ワーカー」\n- `.claude/skills/async-messaging/SKILL.md` の「5. visibility timeoutとgraceful shutdownの関係」\n\n## タスク\n\n- [ ] SIGTERM/SIGINTハンドラ: 受信フラグを立て、consumerループが次の周回で新規ReceiveMessageをやめる\n- [ ] 処理中の1件は完了(送信+削除)まで待ってからプロセス終了(タイムアウト付き)\n- [ ] composeのstop_grace_period を処理時間に合わせて設定\n- [ ] 強制killされた場合の挙動(visibility timeout後に再配達→冪等スキップまたは再送信)を手動確認し、PRに記録\n\n## 受入条件\n\n- [ ] 処理中に `docker compose stop worker` しても、そのメッセージがsentまたは再配達後sentになり、二重送信・喪失のどちらも起きない\n- [ ] SIGTERM後に新規メッセージをconsumeしないことがログで確認できる\n- [ ] shutdown処理の単体テスト(フラグでループが停止する)がある\n\n## ヒント\n\n- 「graceful shutdownは正しさの条件ではなく無駄の削減」という理解が問われます。スキルの5節の順序で説明できるかセルフチェックしてください。\n- AIへの依頼例: 「(スタック)でSIGTERMを受けてlong pollingループを安全に抜ける実装パターンを、処理中1件の完了待ちとタイムアウト付きで書いて」\n"
+    },
+    {
+      "title": "M3-01: キャンペーン作成と宛先取込(CSV / JSON)",
+      "milestone": "M3 キャンペーン配信",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\ncampaigns / campaign_recipients テーブルと、キャンペーン作成・宛先取込APIを実装します。1万件を想定し、取込はバルクINSERTにします。配信開始はM3-02です。\n\n## 仕様参照\n\n- `docs/requirements.md` の「7. キャンペーン配信」と非機能要件「大量配信への耐性」\n- `docs/database.md` の campaigns / campaign_recipients 定義表と「campaigns.status」遷移図\n- `docs/api.md` の「キャンペーン」エンドポイント表とJSON例(CSV列の扱い含む)\n\n## タスク\n\n- [ ] campaigns / campaign_recipients のmigration\n- [ ] POST /v1/campaigns(draft作成)、GET /v1/campaigns、GET /v1/campaigns/:id\n- [ ] POST /v1/campaigns/:id/recipients: JSON配列とCSV(multipart)の両対応。draft以外は400\n- [ ] 取込はバルクINSERT(1000件単位程度)。宛先形式不正の行はエラーとして行番号付きで返す\n- [ ] 取込のたびに total_count を更新\n\n## 受入条件\n\n- [ ] 1万件のCSV取込が数秒オーダーで完了する(1件ずつINSERTしていない)\n- [ ] CSVのto_address以外の列がvariablesに入るテストがある\n- [ ] draft以外のキャンペーンへの取込が400(code: invalid_request)になる\n- [ ] 他テナントのキャンペーンは404\n\n## ヒント\n\n- CSVはヘッダ行 `to_address,name,...` を前提にできます。文字コードはUTF-8のみ対応で構いません。\n- AIへの依頼例: 「CSVをストリームで読みながら1000件ずつバルクINSERTする取込処理と、不正行の報告形式を提案して」\n"
+    },
+    {
+      "title": "M3-02: チャンク分割エンキューと進捗集計",
+      "milestone": "M3 キャンペーン配信",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\nPOST /v1/campaigns/:id/start で配信を開始します。宛先を100件単位のチャンクで読みながらmessagesを生成してエンキューし(draft→queuing→processing)、ワーカーの送信結果で sent_count / failed_count を加算、全件確定で completed にします。\n\n## 仕様参照\n\n- `docs/requirements.md` の「7. キャンペーン配信」とユースケースUC-3\n- `docs/database.md` の「campaigns.status」遷移図と、campaign_recipientsのキーセットページング・相対UPDATEの注意書き\n- `docs/api.md` の「POST /v1/campaigns/:id/start」\n\n## タスク\n\n- [ ] POST /v1/campaigns/:id/start: draft→queuing(条件付きUPDATE。開始済みは409)。scheduled_atがあれば予約のみ(M3-03)\n- [ ] エンキュー処理: recipientsをid昇順キーセットページングで100件ずつ読み、messages生成(idempotency_key=campaign-<id>-<recipient_id>)+recipient.message_id更新+SQSバッチ送信(10件単位)\n- [ ] 全宛先エンキュー完了で queuing→processing\n- [ ] ワーカー側: sent/failed確定時に campaigns の該当カウンタを相対UPDATEで加算し、sent+failed==total で completed へ\n- [ ] 途中クラッシュからの再開: message_id IS NULL の宛先だけ再エンキューできること\n\n## 受入条件\n\n- [ ] 宛先100件のキャンペーンがcompletedまで到達し、MailHogに100通届く\n- [ ] GET /v1/campaigns/:id をポーリングするとsent_countが増えていくのが見える\n- [ ] エンキュー処理を途中で殺して再実行しても、メールが重複しない(idempotency_keyのテストがある)\n- [ ] カウンタ加算が相対UPDATEであることをコードで確認できる(読み取り→書き戻しがない)\n\n## ヒント\n\n- エンキューはAPIリクエスト内で同期実行してもよいですが、1万件では時間がかかるためバックグラウンドジョブ化を推奨します(方式は自由、PRに明記)。\n- AIへの依頼例: 「campaign_recipientsをキーセットページングで読み、ON CONFLICT付きでmessagesを生成してSQSに10件バッチ送信する、途中再開可能なエンキュー処理を設計して」\n"
+    },
+    {
+      "title": "M3-03: 送信予約(scheduled_at + スケジューラ)",
+      "milestone": "M3 キャンペーン配信",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\n単発メッセージとキャンペーンの scheduled_at を実装します。定期実行のスケジューラ(1分間隔など)が時刻到来分を拾い、単発はエンキュー、キャンペーンは配信開始(M3-02の処理)を実行します。\n\n## 仕様参照\n\n- `docs/requirements.md` の「3. 単発送信API」「7. キャンペーン配信」(scheduled_at)\n- `docs/database.md` の messages の INDEX(status, scheduled_at)\n\n## タスク\n\n- [ ] スケジューラプロセス(workerに同居可。方式は自由でPRに明記)を実装\n- [ ] 単発: status=queued かつ scheduled_at<=now かつ未エンキュー分を拾ってエンキュー\n- [ ] キャンペーン: status=draft かつ scheduled_at<=now を start 相当の処理へ\n- [ ] スケジューラの二重起動で二重エンキューしないこと(条件付きUPDATEやSELECT ... FOR UPDATE SKIP LOCKED等)\n\n## 受入条件\n\n- [ ] scheduled_atを1〜2分後に指定した単発メッセージが、その時刻を過ぎてから届く\n- [ ] 予約キャンペーンが時刻到来で自動的にqueuingへ進む\n- [ ] スケジューラを2プロセス同時に動かしても送信が重複しないテストまたは確認がある\n- [ ] 「未エンキュー分」の判定方法がPRに説明されている\n\n## ヒント\n\n- 「エンキュー済みかどうか」を確実に判定するには、エンキュー時にstatusやフラグを先に更新してから送る、などの工夫が要ります。二重エンキューしてもM2-04の冪等性が最後の砦になる、という多層防御で考えてください。\n- AIへの依頼例: 「SELECT ... FOR UPDATE SKIP LOCKEDを使って、複数プロセスで安全に予約メッセージを取り合うスケジューラのクエリを書いて」\n"
+    },
+    {
+      "title": "M3-04: テナント別レート制御(秒間N通)",
+      "milestone": "M3 キャンペーン配信",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\ntenants.rate_limit_per_sec(既定10通/秒)を守る送信レート制御をワーカー側に実装します。上限超過分は失敗にせず、遅延で吸収します。方式は自由です(token bucketを推奨)。\n\n## 仕様参照\n\n- `docs/requirements.md` の「8. レート制御」\n- `docs/api.md` のエラー表(送信のレート制御は429にしない、の注記)\n\n## タスク\n\n- [ ] token bucket等のレートリミッタをcore層に実装(テナントごと)\n- [ ] ワーカーの送信直前でトークン取得。取得できない場合は待つ、またはvisibility変更でキューに返す(方式をPRに明記)\n- [ ] 複数ワーカー時の扱いを決める(ワーカー数で割る / DBやキャッシュで共有 / 1ワーカー前提と明記、のいずれか)\n- [ ] レートリミッタの単体テスト\n\n## 受入条件\n\n- [ ] rate_limit_per_sec=2 のテナントで10通投入すると、完了までおよそ5秒かかる(±1秒程度。確認手順をPRに記載)\n- [ ] レート待ちのメッセージがfailedやDLQに行かない\n- [ ] 他テナントの送信は影響を受けない(テナント分離のテストがある)\n\n## ヒント\n\n- 厳密な分散レート制御は本題ではありません。「1ワーカー前提。複数ワーカー時はN/ワーカー数に按分」という割り切りでも、PRに明記してあれば合格です。\n- AIへの依頼例: 「テナントIDごとにtoken bucketを持つレートリミッタを書いて。時計を注入可能にして、sleepなしでテストできる形で」\n"
+    },
+    {
+      "title": "M3-05: 統計API(日別送信数・成功率)",
+      "milestone": "M3 キャンペーン配信",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\nGET /v1/stats/daily を実装します。自テナントの日別のqueued/sent/failed件数と成功率を返します。\n\n## 仕様参照\n\n- `docs/requirements.md` の「10. 統計API」\n- `docs/api.md` の「統計」エンドポイント表\n- `docs/database.md` の messages の INDEX(tenant_id, status, created_at)\n\n## タスク\n\n- [ ] GET /v1/stats/daily?from=YYYY-MM-DD&to=YYYY-MM-DD(省略時は直近7日)\n- [ ] 日別にqueued/sent/failedの件数と成功率(sent/(sent+failed)、分母0はnull)を集計するクエリ\n- [ ] from>toや90日超の範囲は400\n- [ ] (任意)GET /admin/tenants にテナント別サマリを追加\n\n## 受入条件\n\n- [ ] レスポンスが日付昇順の配列で、date/queued/sent/failed/success_rate を含む\n- [ ] 既知のテストデータに対して件数と成功率が一致するテストがある\n- [ ] 集計が1クエリ(+テナント絞り込み)で実行され、メッセージ全件をアプリに読み込んでいない\n\n## ヒント\n\n- GROUP BY date(created_at) の集計です。タイムゾーンはUTC日付で構いません(採用した基準をPRに明記)。\n- AIへの依頼例: 「messagesからstatus別件数を日別にピボット集計するSQLを書いて。0件の日も0で埋める方法も提案して」\n"
+    },
+    {
+      "title": "M4-01: Webhook配信(HMAC署名 + リトライ)",
+      "milestone": "M4 連携と運用",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\nwebhooks / webhook_deliveries テーブル、Webhook CRUD、そしてメッセージがsent/failedに達したときの署名付きPOST配信(失敗時リトライ)を実装します。\n\n## 仕様参照\n\n- `docs/requirements.md` の「9. Webhook」\n- `docs/api.md` の「Webhook仕様」(ペイロード、X-Lumina-Signature、リトライ)\n- `docs/database.md` の webhooks / webhook_deliveries 定義表\n\n## タスク\n\n- [ ] webhooks / webhook_deliveries のmigration\n- [ ] POST/GET/PATCH/DELETE /v1/webhooks(secretは作成レスポンスのみ。一覧では返さない)\n- [ ] 配信処理: sent/failed確定時にactiveなWebhookへPOST。X-Lumina-Signature: sha256=<hex>(HMAC-SHA256、生ボディ対象)\n- [ ] 2xx以外・接続失敗は指数バックオフ(2→4→8秒+jitter)で最大3回リトライ。結果をwebhook_deliveriesに記録\n- [ ] Webhook配信の失敗がメッセージ本体のstatusに影響しないこと\n- [ ] テスト用の受信サーバー(署名検証のサンプル実装)をテストコードに含める\n\n## 受入条件\n\n- [ ] メッセージ送信後、テスト受信サーバーにmessage.sentペイロードが届き、署名検証が通る\n- [ ] 受信側が500を返すケースでattemptsが増え、最大4試行で打ち切られるテストがある\n- [ ] ボディを1バイトでも改竄すると署名検証が失敗するテストがある\n- [ ] delivered_at / status_code / attempts がwebhook_deliveriesに正しく記録される\n\n## ヒント\n\n- 署名対象は「生のリクエストボディ」です。受信側でJSONパース→再シリアライズしてから検証すると一致しません。\n- AIへの依頼例: 「docs/api.md のWebhook署名仕様どおりに、送信側の署名付与と受信側の定数時間比較による検証、改竄検出テストを書いて」\n"
+    },
+    {
+      "title": "M4-02: Reserveリマインダー連携(未完了者はcurl代替)",
+      "milestone": "M4 連携と運用",
+      "labels": [
+        "feature"
+      ],
+      "body": "## 概要\n\nLumina Reserve(Project A)のリマインダーメール送信を、Notifyの POST /v1/messages 呼び出しに置き換えます。Reserveが未完了・手元にない場合は、Reserveが送るはずのリクエストをcurlで再現する代替確認で完了にできます。\n\n## 仕様参照\n\n- `docs/requirements.md` の「機能要件(Should)」Reserve連携とユースケースUC-1\n- `docs/api.md` の「POST /v1/messages」「idempotency_keyの動作仕様」\n- Reserve側仕様: https://github.com/dik-ab/curriculum-project-salon-reservation (リマインダーはShould要件)\n\n## タスク\n\n- [ ] Notify側: reserve用テナント作成、APIキー発行、リマインダーテンプレート登録(変数: name, date など)\n- [ ] 【Reserve完了者】Reserveのリマインダー処理をNotify API呼び出し(idempotency_key=reserve-reminder-<予約ID>-<日付>)に置き換え、SMTP直接送信コードを削除\n- [ ] 【未完了者の代替】上記と同じリクエストを発行するcurlスクリプト(scripts/reserve_reminder_demo.sh等)を作り、2回実行して1通しか届かないことを確認\n- [ ] 連携手順(テナント作成〜確認まで)をREADMEまたはdocsに記録\n\n## 受入条件\n\n- [ ] リマインダー相当のメールがNotify経由でMailHogに届く\n- [ ] 同じ予約・同じ日付で処理が二重起動しても、idempotency_keyにより1通しか送られない(確認手順をPRに記載)\n- [ ] Reserve完了者: Reserve側からSMTP送信の依存が消えている / 未完了者: 代替スクリプトと実行ログがPRに添付されている\n\n## ヒント\n\n- これが「配信基盤を切り出す」ストーリーの回収です。呼び出し側(テナント)の視点でAPIの使い勝手(エラー時の挙動など)に気づいたら、issueコメントに書き残しましょう。\n- AIへの依頼例: 「Reserveのリマインダーバッチから呼ぶ想定で、Notifyの単発送信APIを叩くHTTPクライアント(リトライは1回、タイムアウト5秒)を書いて」\n"
+    },
+    {
+      "title": "M4-03: Terraform(SQS + DLQ)とワーカー構成の検討メモ",
+      "milestone": "M4 連携と運用",
+      "labels": [
+        "chore"
+      ],
+      "body": "## 概要\n\n本番想定のSQSメインキュー + DLQをTerraformで定義します。AWSへのapplyは任意です(planまでで完了扱い)。あわせてFargate常駐 vs Lambda consumerのどちらを選ぶかの検討メモを書きます。\n\n## 仕様参照\n\n- `docs/infra.md` の「本番想定AWS構成」(構成図、2案の比較表、コスト注意)\n\n## タスク\n\n- [ ] terraform/ ディレクトリにSQSメインキュー(lumina-notify-send)+DLQ(-dlq)+redrive policy(maxReceiveCount=4)を定義\n- [ ] visibility timeout等の属性をelasticmq.confと整合させる\n- [ ] キュー深度(ApproximateNumberOfMessagesVisible)とDLQ件数のCloudWatchアラームを定義(通知先はダミーでよい)\n- [ ] docs/infra.md の比較表を踏まえ、自分ならどちらの案を選ぶかの検討メモ(terraform/README.md、10行程度)を書く\n- [ ] (任意)実AWSにapplyして確認後、必ずdestroy\n\n## 受入条件\n\n- [ ] `terraform init && terraform validate && terraform plan` がエラーなく通る(AWSアカウントなしの場合はvalidateまで+planはダミーprovider設定で可。採った方法をPRに明記)\n- [ ] redrive policyのmaxReceiveCountが4で、ローカル(elasticmq.conf)と一致している\n- [ ] 検討メモに比較表の観点(スケール・コスト・コールドスタート・実装差)への言及がある\n\n## ヒント\n\n- applyする場合、SQSとCloudWatchアラームは無料枠内ですが、destroy忘れの癖をつけないこと自体が学習目標です。\n- AIへの依頼例: 「aws_sqs_queueでDLQ付きキューを定義するTerraformを書いて。visibility_timeout_secondsとredrive_policyはdocs/infra.mdのelasticmq.confに合わせて」\n"
+    },
+    {
+      "title": "M4-04: CI(GitHub Actionsでテストとビルド)",
+      "milestone": "M4 連携と運用",
+      "labels": [
+        "chore"
+      ],
+      "body": "## 概要\n\nGitHub Actionsで、PRごとにテストとビルドが自動実行されるようにします。DBとキューが必要なテストのため、CI上でもPostgreSQLとElasticMQを起動します。\n\n## 仕様参照\n\n- `docs/development-flow.md` の「Definition of Done」\n\n## タスク\n\n- [ ] .github/workflows/ci.yml を作成(push/pull_requestで起動)\n- [ ] servicesまたはcompose起動でPostgreSQL・ElasticMQ(・必要ならMailHog)を用意\n- [ ] lint(あれば)→ テスト → ビルドの順に実行\n- [ ] READMEにCIバッジを追加\n\n## 受入条件\n\n- [ ] PRを作るとCIが走り、全テスト(冪等性テスト含む)が通る\n- [ ] テストを意図的に壊したブランチでCIが失敗する(確認後revert)\n- [ ] CIの所要時間が10分以内(超える場合は分割や並列化を検討した記録がある)\n\n## ヒント\n\n- MailHogに依存するテストはfake SMTPで代替できているはずです。CIで必要なサービスを最小にすると速く安定します。\n- AIへの依頼例: 「(スタック)のテストをGitHub Actionsで動かすworkflowを書いて。PostgreSQL 16とelasticmq-nativeをservicesで起動して」\n"
+    },
+    {
+      "title": "M4-05: 負荷テスト(1万件キャンペーン)とREADME・構成図仕上げ",
+      "milestone": "M4 連携と運用",
+      "labels": [
+        "test",
+        "docs"
+      ],
+      "body": "## 概要\n\n1万件キャンペーンの投入スクリプトを作って完走を確認し、ボトルネックを1つ改善します。仕上げとして、READMEに自分の実装のセットアップ手順・構成図・デモ(スクリーンショットや実行ログ)を整えます。\n\n## 仕様参照\n\n- `docs/development-flow.md` の「負荷テストissueの進め方」(手順どおりに)\n- `docs/requirements.md` の非機能要件「大量配信への耐性」とユースケースUC-3\n\n## タスク\n\n- [ ] 1万件投入スクリプト(宛先生成→キャンペーン作成→取込→開始をAPI経由で)を実装\n- [ ] 所要時間を計測: 取込、queuing→processing、processing→completed(レート上限は一時的に緩めてよい)\n- [ ] ボトルネックを1つ特定して改善し、前後の数値をPRに記載\n- [ ] MailHogの受信数(curlでAPI確認)とsent_countの一致を確認\n- [ ] READMEを自分の実装に合わせて更新(スタック、起動手順、負荷テスト結果、全体構成図)\n\n## 受入条件\n\n- [ ] 1万件キャンペーンがcompletedまで完走し、sent_count=10000とMailHog受信数が一致する\n- [ ] 取込と全体完走の所要時間、改善前後の比較がPRに記載されている\n- [ ] 初見の人がREADMEだけで環境構築〜1通送信まで到達できる(セルフチェック)\n\n## ヒント\n\n- MailHogのUIは1万通で重くなります。件数は `curl -s http://localhost:8025/api/v2/messages?limit=1 | jq .total` で確認しましょう。\n- AIへの依頼例: 「負荷テストの計測結果からボトルネック候補(1件ずつINSERT、SQSバッチ未使用、lost update)を切り分ける調査手順を提案して」\n"
+    },
+    {
+      "title": "ADV-01: バウンス処理(SES通知を想定した送信停止リスト)",
+      "milestone": "M4 連携と運用",
+      "labels": [
+        "advanced",
+        "feature"
+      ],
+      "body": "## 概要\n\n発展課題(任意)です。SESのバウンス通知(SNS経由のHTTP POST)を受け取るエンドポイントを作り、ハードバウンスした宛先を送信停止リストに入れて以後の送信をスキップします。ローカルではSNSの代わりにcurlで通知を模擬します。\n\n## 仕様参照\n\n- `docs/requirements.md` の「機能要件(Could / 発展)」\n- 参考: SES bounce通知のペイロード形式(AWSドキュメント)\n\n## タスク\n\n- [ ] suppressed_addresses テーブルを追加(tenant_id, to_address, reason, created_at。UNIQUE(tenant_id, to_address))※docsのDB設計への追記もこのissueで行う\n- [ ] POST /admin/ses-notifications(または相当)でbounce通知を受け、ハードバウンスの宛先を登録\n- [ ] ワーカーの送信前チェック: 停止リストにある宛先はfailed(last_error: suppressed)にして送信しない\n- [ ] curlでbounce通知を模擬する手順をPRに記載\n\n## 受入条件\n\n- [ ] bounce通知の模擬後、その宛先への送信がスキップされfailedになるテストがある\n- [ ] 停止リストは同一テナント内のみに効く(他テナントには影響しない)\n- [ ] docs/database.md に追加テーブルが追記されている\n\n## ヒント\n\n- キャンペーン中の大量バウンスも1件ずつ処理される設計で問題ありません。まず正しく止めることが目的です。\n- AIへの依頼例: 「SESのbounce通知JSONのサンプルからhard bounceだけを抽出するパーサとテストを書いて」\n"
+    },
+    {
+      "title": "ADV-02: 配信停止(unsubscribe)リンク",
+      "milestone": "M4 連携と運用",
+      "labels": [
+        "advanced",
+        "feature"
+      ],
+      "body": "## 概要\n\n発展課題(任意)です。メール本文に宛先ごとの配信停止リンクを差し込み、クリックした宛先をテナント単位で配信停止にします。以後のキャンペーン送信ではその宛先をスキップします。\n\n## 仕様参照\n\n- `docs/requirements.md` の「機能要件(Could / 発展)」\n- ADV-01の送信停止リスト(実装済みなら再利用、未実装ならこのissueで導入)\n\n## タスク\n\n- [ ] 署名付きunsubscribeトークンの設計(message_idまたはtenant_id+to_addressをHMACで署名。DBに推測可能なIDを直接晒さない)\n- [ ] ワーカーの変数展開時に {{unsubscribe_url}} を自動注入\n- [ ] GET /u/:token(認証不要): トークン検証→停止リスト登録→完了ページ(静的HTMLで可)\n- [ ] キャンペーン送信時、停止済み宛先はスキップしてfailed(またはskipped扱い。採用した表現をPRに明記)にする\n\n## 受入条件\n\n- [ ] メール内のリンクをクリック(curlでGET)すると、その宛先への次回キャンペーン送信がスキップされる\n- [ ] トークンを改竄すると404または400になり、他人を配信停止にできないテストがある\n- [ ] 単発送信(トランザクションメール)は停止対象にするか否かを決め、PRに理由を明記している\n\n## ヒント\n\n- 「配信停止はキャンペーンのみ・リマインダー等の単発は対象外」が実務の定石ですが、逆の判断でも理由が書ければ合格です。\n- AIへの依頼例: 「HMACで署名したunsubscribeトークンの生成・検証関数を、有効期限とテスト付きで書いて」\n"
+    }
+  ]
+}
