@@ -23,16 +23,17 @@ Lumina Reserve(美容室予約管理システム)の運用が始まり、予約�
 
 ## 使い方
 
-1. このリポジトリ右上の **Use this template** から自分のリポジトリを作成します(Public推奨)。
-2. 自分のリポジトリをcloneし、`gh auth login` を済ませたうえで issue複製スクリプトを実行します。
+1. このリポジトリ右上の **Use this template** から自分のリポジトリを作成します(リポジトリ名は自由です。例: `lumina-notify`)。Publicにするとポートフォリオとして公開できます。
+2. 自分のリポジトリをcloneします。以降の手順で `gh` CLIと `jq` を使います。未導入の場合、macOSは `brew install gh jq`、Windowsは `winget install GitHub.cli jqlang.jq`(またはWSLで `sudo apt install gh jq`)で入ります。初回は `gh auth login`(GitHub.com / HTTPS / ブラウザ認証でOK)を済ませてください。
+3. リポジトリ直下で `claude` を起動し、`project-onboarding` スキルでオンボーディングします(docsの読み順は `CLAUDE.md` にもあります)。
+4. `setup-github-project` スキルの手順に従い、issue複製スクリプトを実行します。
 
    ```bash
    ./scripts/setup_issues.sh <your-account>/<your-repo>
    ```
 
    ラベル・マイルストーン(M1〜M4)・22件のissueが複製されます。スクリプトは冪等なので、途中で失敗しても再実行できます。
-3. `docs/` の仕様書を読み(順番は `CLAUDE.md` 参照)、**M1-01から順に** 1 issue = 1 branch = 1 PR で実装を進めます。
-4. 言語・フレームワークは自由です(カリキュラムで学んだ NestJS / Spring Boot / FastAPI / Laravel / Gin / Rails を推奨)。仕様はスタック非依存で書かれています。
+5. **M1-01から順に** 1 issue = 1 branch = 1 PR で実装を進めます。言語・フレームワークは自由です(カリキュラムで学んだ NestJS / Spring Boot / FastAPI / Laravel / Gin / Rails を推奨)。仕様はスタック非依存で書かれています。
 
 ## AWSアカウントは不要です
 
